@@ -12,13 +12,28 @@ function getResend() {
 
 const FROM = process.env.EMAIL_FROM ?? "noreply@tymbis.com";
 const APP = process.env.APP_NAME ?? "YourApp";
-const URL = process.env.APP_URL ?? "http://localhost:8080";
+
+const BASE_URL = (
+  process.env.FRONTEND_URL ??
+  process.env.APP_URL ??
+  "http://localhost:8080"
+).replace(/\/+$/, "");
+
+function pathFromEnv(name, fallback) {
+  const v = process.env[name]?.trim();
+  if (!v) return fallback;
+  return v.startsWith("/") ? v : `/${v}`;
+}
+const RESET_PATH = pathFromEnv("PASSWORD_RESET_PATH", "/reset-password");
+const VERIFY_PATH = pathFromEnv("EMAIL_VERIFY_PATH", "/verify-email");
 
 async function sendEmail({ to, subject, html }) {
   const client = getResend();
 
   if (!client) {
-    console.log(`Email not sent (RESEND_API_KEY not set) — to=${to} subject="${subject}"`);
+    console.log(
+      `Email not sent (RESEND_API_KEY not set) — to=${to} subject="${subject}"`,
+    );
     return null;
   }
 
@@ -51,7 +66,7 @@ export const emailService = {
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;">
           <h2>Welcome, ${username}!</h2>
           <p>Your account has been created successfully.</p>
-          <a href="${URL}" style="display:inline-block;margin-top:16px;padding:12px 24px;
+          <a href="${BASE_URL}" style="display:inline-block;margin-top:16px;padding:12px 24px;
             background:#000;color:#fff;border-radius:6px;text-decoration:none;">
             Get Started
           </a>
@@ -62,7 +77,7 @@ export const emailService = {
 
   // ==== Password Reset =====================================
   async sendPasswordReset({ email, username, resetToken }) {
-    const resetUrl = `${URL}/reset-password?token=${resetToken}`;
+    const resetUrl = `${BASE_URL}${RESET_PATH}?token=${encodeURIComponent(resetToken)}`;
 
     return sendEmail({
       to: email,
@@ -86,7 +101,7 @@ export const emailService = {
 
   // ==== Email Verification =================================
   async sendVerification({ email, username, verifyToken }) {
-    const verifyUrl = `${URL}/verify-email?token=${verifyToken}`;
+    const verifyUrl = `${BASE_URL}${VERIFY_PATH}?token=${encodeURIComponent(verifyToken)}`;
 
     return sendEmail({
       to: email,
